@@ -1,40 +1,39 @@
 # AstraHost
 
-A mobile-first, self-hosted hosting control panel project.
+A mobile-first cloud hosting control panel under development.
 
-## Current status
+## Current features
 
-Phase 1 provides:
-- Responsive dashboard in `public/index.html`
-- FastAPI health endpoint
-- In-memory demo server registry (not real VPS provisioning)
-- GitHub Codespaces development configuration
+- Responsive server dashboard
+- FastAPI health endpoint and demo server registry
+- GitHub Codespaces devcontainer configuration
+- Interactive browser terminal using xterm.js and a PTY
+- Terminal authentication using an environment token
 
 ## Run in GitHub Codespaces
 
-1. Open this repository on GitHub.
-2. Choose **Code → Codespaces → Create codespace on main**.
-3. In the Codespaces terminal, run:
+1. Open **Code → Codespaces** and create/open a Codespace for this repository.
+2. In the Codespace terminal, pull the latest code:
 
 ```bash
+git pull origin main
+pip install -r requirements.txt
+```
+
+3. Stop an older Uvicorn process with Ctrl+C.
+4. Generate a private terminal token and start the app:
+
+```bash
+export ASTRA_TERMINAL_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+echo "$ASTRA_TERMINAL_TOKEN"
 uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
-4. Open the forwarded port 8000. The dashboard is served at `/` and API docs at `/docs`.
+5. Copy the printed token into the AstraTerminal token field on the dashboard and tap **Connect terminal**.
+6. Keep the forwarded port **Private** in the Codespaces Ports tab. Do not share the token or expose this shell publicly.
 
-## Local development
+The terminal runs as the current Codespace user, not root. It is a real interactive shell, so commands, interactive programs, and shell scripts run in that Codespace. Anyone who obtains the token can control that Codespace account; treat it like a password.
 
-Install dependencies with `pip install -r requirements.txt`, then run the command above.
+## Current limitations
 
-## Roadmap
-
-- Persistent database and authentication
-- Isolated container provisioning on a connected Linux host
-- Browser terminal with per-user isolation and resource limits
-- Codespace-style workspace
-- Multi-node scheduling and monitoring
-- KVM/QEMU integration on compatible Linux hardware
-
-## Important limits
-
-This starter does not yet provision real servers or execute shell commands. GitHub Codespaces is a development environment, not an unlimited production hosting provider. Actual hosting capacity depends on connected hardware, compute, memory, storage, bandwidth, and provider quotas. Never expose an unrestricted root shell to public users.
+The server cards are demo records stored in process memory. They do not create VPS instances or containers. Real hosting still requires compute hardware, persistent storage, networking, resource quotas, and a secure multi-user isolation layer. Do not use this development terminal as a public multi-user hosting service.
