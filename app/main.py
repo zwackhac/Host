@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parent.parent
-app = FastAPI(title="AstraHost API", version="0.2.0")
+app = FastAPI(title="AstraHost API", version="0.2.1")
 
 app.add_middleware(
     CORSMiddleware,
@@ -21,9 +21,7 @@ app.add_middleware(
 
 servers = {}
 
-# Deliberately allowlisted: no arbitrary shell input or user-supplied arguments.
 TERMINAL_COMMANDS = {
-    "help": ["help"],
     "pwd": ["pwd"],
     "ls": ["ls", "-la"],
     "whoami": ["whoami"],
@@ -38,15 +36,15 @@ class ServerCreate(BaseModel):
     template: str = Field(default="Ubuntu", max_length=30)
 
 class TerminalRequest(BaseModel):
-    command: str = Field(min_length=1, max_length=40)
+    command: str = Field(min_length=1, max_length=1000)
 
 @app.get("/")
 def dashboard():
-    return FileResponse(ROOT / "public" / "index.html")
+    return FileResponse(ROOT / "public" / "index.html", headers={"Cache-Control": "no-store"})
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "AstraHost API", "time": datetime.now(timezone.utc).isoformat()}
+    return {"status": "ok", "service": "AstraHost API", "version": "0.2.1", "time": datetime.now(timezone.utc).isoformat()}
 
 @app.get("/api/servers")
 def list_servers():
@@ -75,27 +73,35 @@ def delete_server(server_id: str):
 
 @app.get("/api/terminal/commands")
 def terminal_commands():
-    return {"commands": list(TERMINAL_COMMANDS.keys())}
+    return {"commands": ["help", *TERMINAL_COMMANDS.keys()]}
 
 @app.post("/api/terminal")
 def terminal(payload: TerminalRequest):
     command = payload.command.strip()
-    if command not in TERMINAL_COMMANDS:
-        raise HTTPException(status_code=400, detail="Command not allowed. Type help to see available commands.")
-    if command == "help":
-        return {"command": command, "output": "Available commands:\n" + "\n".join(TERMINAL_COMMANDS.keys()), "exit_code": 0}
+    if command in ("help", "?"):
+        return {
+            "command": command,
+            "output": "AstraTerminal safe-mode commands:\n" + "\n".join(["help", *TERMINAL_COMMANDS.keys()]) + "\n\nThis preview only runs listed commands.",
+            "exit_code": 0,
+        }
+    args = TERMINAL_COMMANDS.get(command)
+    if args is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Command not available in Safe Mode. Type help to see supported commands."
+        )
     try:
         result = subprocess.run(
-            TERMINAL_COMMANDS[command],
+            args,
             cwd=ROOT,
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=8,
             check=False,
             shell=False,
         )
         output = (result.stdout + result.stderr).strip() or "(no output)"
-        return {"command": command, "output": output[:6000], "exit_code": result.returncode}
+        return {"command": command, "output": output[:8000], "exit_code": result.returncode}
     except subprocess.TimeoutExpired:
         raise HTTPException(status_code=408, detail="Command timed out.")
     except FileNotFoundError:
