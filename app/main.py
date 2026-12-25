@@ -1,10 +1,13 @@
 from datetime import datetime, timezone
+from pathlib import Path
 from uuid import uuid4
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-app = FastAPI(title="AstraHost API", version="0.1.0")
+ROOT = Path(__file__).resolve().parent.parent
+app = FastAPI(title="AstraHost API", version="0.1.1")
 
 app.add_middleware(
     CORSMiddleware,
@@ -19,6 +22,10 @@ servers = {}
 class ServerCreate(BaseModel):
     name: str = Field(min_length=1, max_length=40)
     template: str = Field(default="Ubuntu", max_length=30)
+
+@app.get("/")
+def dashboard():
+    return FileResponse(ROOT / "public" / "index.html")
 
 @app.get("/api/health")
 def health():
